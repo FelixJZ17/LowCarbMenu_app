@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block guest_content %}
+  <section class="setup-card login-card">
+    <a class="brand brand-large" href="{{ url_for('main.index') }}" aria-label="DailyMealsApp, inicio">
+      <span class="brand-mark">m</span>
+      <span>DailyMealsApp<small>tu semana, bien servida</small></span>
+    </a>
+    <span class="eyebrow">VUESTRO ESPACIO COMPARTIDO</span>
+    <h1>Qué bueno tenerte de vuelta.</h1>
+    <p>Inicia sesión para consultar el menú, la compra y las recetas de tu hogar.</p>
+    <form class="login-form" method="post" action="{{ url_for('main.login') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+      <label for="login-email">Correo electrónico</label>
+      <input id="login-email" name="email" type="email" autocomplete="username" placeholder="tu@correo.com" required />
+      <label for="login-password">Contraseña</label>
+      <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Tu contraseña" required />
+      <button class="button button-primary button-wide" type="submit">Entrar en DailyMealsApp <span aria-hidden="true">↗</span></button>
+    </form>
+    <p class="login-hint">Las cuentas se crean desde el panel de autenticación de Supabase.</p>
+  </section>
+{% endblock %}

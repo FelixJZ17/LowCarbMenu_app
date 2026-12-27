@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f6f5ef" />
+    <title>Conecta Supabase — DailyMealsApp</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}" />
+  </head>
+  <body>
+    <main class="setup-screen">
+      <section class="setup-card">
+        <a class="brand brand-large" href="{{ url_for('main.index') }}" aria-label="DailyMealsApp, inicio">
+          <span class="brand-mark">m</span>
+          <span>DailyMealsApp<small>tu semana, bien servida</small></span>
+        </a>
+        <span class="eyebrow">PRIMEROS PASOS</span>
+        <h1>Conecta tu proyecto de Supabase</h1>
+        <p>Añade la URL y la clave publishable en el archivo local <code>.env</code> y reinicia Flask.</p>
+        <div class="setup-code"><code>SUPABASE_URL=…</code><code>SUPABASE_PUBLISHABLE_KEY=…</code><code>FLASK_SECRET_KEY=…</code></div>
+        <p class="muted">La clave publishable se usa junto a la sesión autenticada y RLS. No uses una clave <code>service_role</code>.</p>
+      </section>
+    </main>
+  </body>
+</html>

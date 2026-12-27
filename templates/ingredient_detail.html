@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <section class="section-intro profile-intro"><div><span class="eyebrow">FICHA DE INGREDIENTE · {{ ingredient.category or 'CATÁLOGO' }}</span><h2>{{ ingredient.name }}</h2><p>{{ ingredient.notes or 'Información del ingrediente y sus usos en recetas.' }}</p></div><a class="button button-secondary" href="{{ url_for('main.ingredients') }}">← Volver a ingredientes</a></section>
+
+  <section class="ingredient-profile-card">
+    <div class="ingredient-profile-main">
+      {% if ingredient.image_path %}<img class="ingredient-profile-image" data-lazy-path="{{ ingredient.image_path }}" alt="{{ ingredient.name }}" loading="lazy" decoding="async" />{% else %}<div class="image-placeholder ingredient-profile-image" aria-hidden="true"><span>✳</span></div>{% endif %}
+      <div><span class="catalog-status {{ 'is-active' if ingredient.is_active else '' }}">{{ 'Activo' if ingredient.is_active else 'Inactivo' }}</span><h3>{{ ingredient.name }}</h3><p>Unidad base: <strong>{{ ingredient.base_unit }}</strong>{% if ingredient.weight_per_unit_g %} · {{ ingredient.weight_per_unit_g|quantity_es }} g por unidad{% endif %}</p></div>
+    </div>
+    <div class="ingredient-profile-grid">
+      <article><span>ENERGÍA</span><strong>{{ ingredient.calories_per_100g|quantity_es if ingredient.calories_per_100g is not none else '—' }}{% if ingredient.calories_per_100g is not none %} kcal{% endif %}</strong><small>por 100 {{ 'ml' if ingredient.base_unit == 'ml' else 'g' }}</small></article>
+      <article><span>PROTEÍNAS</span><strong>{{ ingredient.protein_per_100g|quantity_es if ingredient.protein_per_100g is not none else '—' }}{% if ingredient.protein_per_100g is not none %} g{% endif %}</strong><small>por 100 {{ 'ml' if ingredient.base_unit == 'ml' else 'g' }}</small></article>
+      <article><span>GRASAS</span><strong>{{ ingredient.fat_per_100g|quantity_es if ingredient.fat_per_100g is not none else '—' }}{% if ingredient.fat_per_100g is not none %} g{% endif %}</strong><small>por 100 {{ 'ml' if ingredient.base_unit == 'ml' else 'g' }}</small></article>
+      <article><span>CARBOHIDRATOS</span><strong>{{ ingredient.carbohydrates_per_100g|quantity_es if ingredient.carbohydrates_per_100g is not none else '—' }}{% if ingredient.carbohydrates_per_100g is not none %} g{% endif %}</strong><small>por 100 {{ 'ml' if ingredient.base_unit == 'ml' else 'g' }}</small></article>
+      <article><span>PRECIO / PAQUETE</span><strong>{% if ingredient.price is not none %}{{ price_currency }} {{ ingredient.price|quantity_es }}{% else %}—{% endif %}</strong><small>{{ ingredient.package_quantity|quantity_es }} {{ ingredient.package_unit }}</small></article>
+      <article><span>SUPERMERCADO</span><strong>{{ store.name if store else 'Sin asignar' }}</strong><small>{{ store.website_url if store and store.website_url else 'Tienda preferida' }}</small></article>
+      <article><span>VALORACIÓN</span><strong>{{ ingredient.rating|quantity_es if ingredient.rating is not none else '—' }}{% if ingredient.rating is not none %} / 10{% endif %}</strong><small>Valoración del hogar</small></article>
+    </div>
+  </section>
+
+  <section class="related-records">
+    <header class="related-records-heading"><div><span class="eyebrow">RECETAS</span><h3>Platos que contienen {{ ingredient.name }}</h3></div><span>{{ related_dishes|length }} platos</span></header>
+    {% if related_dishes %}<div class="related-record-list">{% for dish in related_dishes %}<article class="related-record-row"><div><a href="{{ url_for('main.dish_detail', dish_id=dish.id) }}">{{ dish.title }}</a><span>{{ dish.quantity|quantity_es }} {{ ingredient.base_unit }}{% if dish.notes %} · {{ dish.notes }}{% endif %}</span></div><div class="related-menu-list">{% if dish.active_menus %}<small>MENÚS ACTIVOS</small>{% for menu_title in dish.active_menus %}<span>{{ menu_title }}</span>{% endfor %}{% else %}<span>Sin menú activo</span>{% endif %}</div></article>{% endfor %}</div>{% else %}<p class="catalog-no-relations">Este ingrediente todavía no aparece en ninguna receta.</p>{% endif %}
+  </section>
+{% endblock %}

@@ -1,0 +1,320 @@
+{% extends "base.html" %}
+
+{% block content %}
+  {% if not admin_section %}
+    <section class="section-intro admin-intro">
+      <div><span class="eyebrow">SOLO ADMINISTRADORES</span><h2>¿Qué quieres gestionar?</h2><p>Elige una tabla para buscar sus registros, editarlos o crear uno nuevo.</p></div>
+      <span class="admin-role-badge">⚙ Administrador</span>
+    </section>
+    <div class="admin-entity-grid">
+      {% for section in admin_sections %}
+        <a class="admin-entity-card" href="{{ url_for('main.admin_panel', section=section.id) }}">
+          <span class="admin-card-icon">{{ section.icon }}</span>
+          <span class="admin-entity-copy"><strong>{{ section.label }}</strong><small>{{ section.description }}</small></span>
+          <span class="admin-entity-count">{{ section.count }}</span>
+          <span class="admin-entity-arrow" aria-hidden="true">→</span>
+        </a>
+      {% endfor %}
+    </div>
+  {% else %}
+    <section class="section-intro admin-intro">
+      <div><span class="eyebrow">ADMINISTRACIÓN · {{ section_meta.label|upper }}</span><h2>{{ section_meta.label }}</h2><p>{{ section_meta.description }}</p></div>
+      <a class="button button-secondary" href="{{ url_for('main.admin_panel') }}">← Todas las tablas</a>
+    </section>
+
+    {% if admin_section not in ['menu-entries', 'dishes'] %}<section class="admin-record-browser">
+      <div class="admin-record-browser-heading"><div><span class="eyebrow">REGISTROS DEL HOGAR</span><h3>Buscar y editar</h3></div><span>{{ record_count }} en esta tabla</span></div>
+      <form class="admin-search" method="get" action="{{ url_for('main.admin_panel') }}">
+        <input type="hidden" name="section" value="{{ admin_section }}" />
+        <label class="sr-only" for="admin-search-query">Buscar en {{ section_meta.label }}</label>
+        <input id="admin-search-query" name="q" type="search" value="{{ search_query }}" placeholder="Buscar en {{ section_meta.label|lower }}…" data-admin-live-search />
+        <button class="button button-primary" type="submit">Buscar</button>
+        {% if search_query %}<a class="button button-secondary" href="{{ url_for('main.admin_panel', section=admin_section) }}">Limpiar</a>{% endif %}
+      </form>
+      <p class="admin-search-note" id="admin-search-count" aria-live="polite">{{ admin_records|length }} registro(s)</p>
+      <p class="admin-search-note" id="admin-search-empty" hidden>No se encontraron registros que coincidan.</p>
+      {% if admin_records %}
+        <div class="admin-record-table-wrap">
+          <table class="admin-record-table"><thead><tr><th>Tipo</th><th>Registro</th><th>Detalle</th><th>Acción</th></tr></thead><tbody>
+            {% for record in admin_records %}
+              <tr data-admin-search-row><td><span class="admin-record-kind">{{ record.kind }}</span></td><td>{{ record.label }}</td><td class="admin-record-detail">{{ record.detail }}</td><td>{% if record.resource %}<a class="text-action" href="{{ url_for('main.admin_edit', resource=record.resource, record_id=record.record_id, return_section=admin_section, return_q=search_query) }}">Editar</a>{% elif record.section == 'shopping-items' %}<a class="text-action" href="{{ url_for('main.shopping') }}">Ver compra</a>{% endif %}</td></tr>
+            {% endfor %}
+          </tbody></table>
+        </div>
+      {% else %}
+        <p class="admin-search-note">{% if search_query %}No se encontraron registros que coincidan.{% else %}Todavía no hay registros en esta tabla.{% endif %}</p>
+      {% endif %}
+    </section>{% endif %}
+
+    {% if admin_section == 'households' %}
+      <p class="admin-help-card">El hogar ya está creado. Edita su nombre desde el registro anterior.</p>
+
+    {% elif admin_section == 'supermarkets' %}
+      <section class="admin-card admin-form-panel">
+        <header class="admin-card-header"><span class="admin-card-icon">⌖</span><div><h3>Crear supermercado</h3><p>El logo es opcional; sin imagen se muestra un marcador genérico.</p></div></header>
+        <form class="admin-form" method="post" action="{{ url_for('main.admin_create', resource='supermarkets') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+          <label>Nombre<input name="name" maxlength="80" required placeholder="Coles" /></label>
+          <label>Sitio web<input name="website_url" type="url" placeholder="https://…" /></label>
+          <label>Ruta del logo<input name="logo_path" placeholder="UUID-HOGAR/supermarkets/logo.webp" /></label>
+          <label class="admin-check"><input name="is_active" type="checkbox" checked /> Activo</label>
+          <button class="button button-primary" type="submit">Crear supermercado</button>
+        </form>
+      </section>
+
+    {% elif admin_section == 'ingredients' %}
+      <section class="admin-card admin-form-panel">
+        <header class="admin-card-header"><span class="admin-card-icon">✳</span><div><h3>Crear ingrediente</h3><p>Nutrición por 100 g; el precio corresponde al paquete indicado.</p></div></header>
+        <form class="admin-form" method="post" action="{{ url_for('main.admin_create', resource='ingredients') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+          <label>Nombre<input name="name" maxlength="120" required placeholder="Yogur griego" /></label>
+          <div class="admin-field-row"><label>Unidad base<select name="base_unit"><option value="g">g</option><option value="ml">ml</option><option value="ud">unidad</option></select></label><label>Categoría<input name="category" maxlength="80" placeholder="Lácteos" /></label></div>
+          <fieldset class="admin-fieldset"><legend>Valores por 100 g</legend><div class="admin-field-row four-fields">
+            <label>kcal<input name="calories_per_100g" type="number" min="0" step="0.01" /></label><label>Proteína<input name="protein_per_100g" type="number" min="0" step="0.01" /></label><label>Grasas<input name="fat_per_100g" type="number" min="0" step="0.01" /></label><label>Carbohidratos<input name="carbohydrates_per_100g" type="number" min="0" step="0.01" /></label>
+          </div></fieldset>
+          <label>Peso por unidad (g)<input name="weight_per_unit_g" type="number" min="0.001" step="0.01" placeholder="Necesario para kcal/macros si la unidad base es ud" /></label>
+          <div class="admin-field-row"><label>Valoración (0–10)<input name="rating" type="number" min="0" max="10" step="0.1" /></label><label>Precio del paquete<input name="price" type="number" min="0" step="0.01" /></label></div>
+          <div class="admin-field-row"><label>Cantidad del paquete<input name="package_quantity" type="number" min="0.001" step="0.001" value="1" required /></label><label>Unidad del paquete<select name="package_unit"><option value="ud">unidad</option><option value="g">g</option><option value="kg">kg</option><option value="ml">ml</option><option value="l">l</option><option value="pack">pack</option></select></label></div>
+          <label>Supermercado preferido<select name="preferred_supermarket_id"><option value="">Sin asignar</option>{% for store in supermarkets %}<option value="{{ store.id }}">{{ store.name }}</option>{% endfor %}</select></label>
+          <label>Ruta de imagen<input name="image_path" placeholder="UUID-HOGAR/ingredients/yogur.webp" /></label>
+          <label>Notas<textarea name="notes" rows="2" maxlength="1000"></textarea></label>
+          <label class="admin-check"><input name="is_active" type="checkbox" checked /> Activo</label>
+          <button class="button button-primary" type="submit">Crear ingrediente</button>
+        </form>
+      </section>
+
+    {% elif admin_section == 'dishes' %}
+      <div class="recipe-composer-layout">
+        <section class="admin-card recipe-composer-editor">
+          <header class="admin-card-header"><span class="admin-card-icon">♨</span><div><h3>{{ 'Editar plato' if selected_dish else 'Crear plato' }}</h3><p>Completa los datos y añade sus ingredientes con las cantidades.</p></div></header>
+          <form class="dish-picker" method="get" action="{{ url_for('main.admin_panel') }}" data-dish-editor-load-form>
+            <input type="hidden" name="section" value="dishes" />
+            <label for="dish-editor-select">Plato existente</label>
+            <div class="dish-picker-controls"><select id="dish-editor-select" name="dish_id"><option value="">Crear un plato nuevo</option>{% for dish in dishes %}<option value="{{ dish.id }}" {{ 'selected' if selected_dish_id == dish.id else '' }}>{{ dish.title }}</option>{% endfor %}</select><button class="button button-secondary" type="submit">Cargar</button></div>
+          </form>
+          <form class="admin-form recipe-dish-form" method="post" action="{{ url_for('main.admin_dish_save') }}" data-dish-editor-form>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}" /><input type="hidden" name="dish_id" value="{{ selected_dish.id if selected_dish else '' }}" />
+            <label>Nombre del plato<input name="title" maxlength="140" required placeholder="Ensalada de atún" value="{{ selected_dish.title if selected_dish else '' }}" /></label>
+            <label>Descripción<textarea name="summary" rows="2" maxlength="2000">{{ selected_dish.summary or '' if selected_dish else '' }}</textarea></label>
+            <label>Raciones de referencia<input name="default_servings" type="number" min="0.01" step="0.01" value="{{ selected_dish.default_servings if selected_dish else 1 }}" required /></label>
+            <div class="admin-field-row"><label>Preparación (min)<input name="preparation_minutes" type="number" min="0" value="{{ selected_dish.preparation_minutes if selected_dish and selected_dish.preparation_minutes is not none else '' }}" /></label><label>Cocción (min)<input name="cooking_minutes" type="number" min="0" value="{{ selected_dish.cooking_minutes if selected_dish and selected_dish.cooking_minutes is not none else '' }}" /></label></div>
+            <label>Ruta de portada<input name="cover_image_path" placeholder="UUID-HOGAR/dishes/ensalada.webp" value="{{ selected_dish.cover_image_path or '' if selected_dish else '' }}" /></label>
+            <label class="admin-check"><input name="is_active" type="checkbox" {{ 'checked' if not selected_dish or selected_dish.is_active else '' }} /> Activo</label>
+            <div class="recipe-ingredient-editor" data-recipe-drop-zone>
+              <div class="recipe-ingredient-heading"><div><h4>Ingredientes del plato</h4><p>Arrástralos desde la derecha o pulsa «Añadir».</p></div><span>Para las raciones de referencia</span></div>
+              <p class="recipe-editor-empty" data-recipe-editor-empty {{ 'hidden' if selected_dish_ingredients else '' }}>Aún no has añadido ingredientes.</p>
+              <ul class="recipe-editor-list" data-recipe-ingredient-list>
+                {% for assignment in selected_dish_ingredients %}
+                  <li class="recipe-editor-row" data-recipe-assignment data-ingredient-id="{{ assignment.id }}">
+                    <input type="hidden" name="recipe_ingredient_id" value="{{ assignment.id }}" />
+                    <div class="recipe-editor-ingredient"><strong>{{ assignment.name }}</strong><small>{{ assignment.base_unit }} · cantidad</small></div>
+                    <label class="sr-only" for="recipe-quantity-{{ assignment.id }}">Cantidad de {{ assignment.name }} en {{ assignment.base_unit }}</label>
+                    <div class="recipe-quantity-field"><input id="recipe-quantity-{{ assignment.id }}" name="quantity_{{ assignment.id }}" type="number" min="0.001" step="0.001" value="{{ assignment.quantity }}" required /><span>{{ assignment.base_unit }}</span></div>
+                    <button class="icon-button recipe-remove-button" type="button" data-remove-recipe-ingredient aria-label="Quitar {{ assignment.name }} del plato" title="Quitar del plato">×</button>
+                  </li>
+                {% endfor %}
+              </ul>
+            </div>
+            <button class="button button-primary recipe-dish-save" type="submit">{{ 'Guardar cambios' if selected_dish else 'Crear plato' }}</button>
+          </form>
+        </section>
+
+        <section class="admin-card recipe-ingredient-catalog">
+          <header class="admin-card-header"><span class="admin-card-icon">✳</span><div><h3>Ingredientes</h3><p>Añádelos al plato y gestiona su ficha.</p></div></header>
+          <form class="quick-ingredient-form" method="post" action="{{ url_for('main.admin_quick_ingredient') }}" data-quick-ingredient-form>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+            <input type="hidden" name="dish_id" value="{{ selected_dish_id }}" />
+            <input type="hidden" name="mode" value="create" data-ingredient-mode />
+            <input type="hidden" name="ingredient_id" value="" data-ingredient-id />
+            <strong data-ingredient-editor-title>Crear ingrediente</strong>
+            <label>Nombre<input name="name" maxlength="120" required placeholder="Ej. Calabacín" /></label>
+            <div class="quick-ingredient-fields">
+              <label>Categoría<input name="category" maxlength="80" placeholder="Verduras" /></label>
+              <label>Unidad base<select name="base_unit"><option value="g">g</option><option value="ml">ml</option><option value="ud">ud</option></select></label>
+            </div>
+            <fieldset class="admin-fieldset"><legend>Valores por 100 g</legend><div class="quick-ingredient-fields quick-nutrition-fields">
+              <label>kcal<input name="calories_per_100g" type="number" min="0" step="0.01" /></label>
+              <label>Proteína<input name="protein_per_100g" type="number" min="0" step="0.01" /></label>
+              <label>Grasas<input name="fat_per_100g" type="number" min="0" step="0.01" /></label>
+              <label>Carbohidratos<input name="carbohydrates_per_100g" type="number" min="0" step="0.01" /></label>
+            </div></fieldset>
+            <label>Peso por unidad (g)<input name="weight_per_unit_g" type="number" min="0.001" step="0.01" placeholder="Necesario para calcular macros si la unidad base es ud" /></label>
+            <div class="quick-ingredient-fields">
+              <label>Valoración<input name="rating" type="number" min="0" max="10" step="0.1" /></label>
+              <label>Precio del paquete<input name="price" type="number" min="0" step="0.01" /></label>
+            </div>
+            <div class="quick-ingredient-fields">
+              <label>Tamaño del paquete<input name="package_quantity" type="number" min="0.001" step="0.001" value="1" required /></label>
+              <label>Unidad del paquete<select name="package_unit"><option value="ud">ud</option><option value="g">g</option><option value="kg">kg</option><option value="ml">ml</option><option value="l">l</option><option value="pack">pack</option></select></label>
+            </div>
+            <label>Supermercado preferido<select name="preferred_supermarket_id"><option value="">Sin asignar</option>{% for store in supermarkets %}<option value="{{ store.id }}">{{ store.name }}</option>{% endfor %}</select></label>
+            <label>Ruta de imagen<input name="image_path" placeholder="UUID-HOGAR/ingredients/imagen.webp" /></label>
+            <label>Descripción / notas<textarea name="notes" rows="2" maxlength="1000"></textarea></label>
+            <div class="quick-ingredient-form-actions"><button class="button button-secondary" type="submit" data-quick-ingredient-submit>Crear y añadir</button><button class="button button-secondary" type="button" data-cancel-ingredient-edit hidden>Cancelar</button></div>
+            <p class="quick-ingredient-status" data-quick-ingredient-status role="status" aria-live="polite"></p>
+          </form>
+          <label class="planner-search-label" for="recipe-ingredient-search">Buscar ingrediente</label>
+          <input id="recipe-ingredient-search" class="planner-dish-search" type="search" placeholder="Nombre o categoría…" data-recipe-ingredient-search />
+          <p class="planner-search-count" data-recipe-ingredient-count aria-live="polite">{{ ingredients|length }} ingrediente(s)</p>
+          <p class="planner-empty" data-recipe-ingredient-empty hidden>No se encontraron ingredientes que coincidan.</p>
+          <ul class="recipe-catalog-list" data-recipe-catalog-list>
+            {% for ingredient in ingredients %}
+              <li class="recipe-catalog-row" data-recipe-catalog-ingredient data-ingredient-id="{{ ingredient.id }}" data-ingredient-name="{{ ingredient.name }}" data-base-unit="{{ ingredient.base_unit }}" data-search-text="{{ (ingredient.name ~ ' ' ~ (ingredient.category or ''))|lower }}" data-ingredient-record='{{ ingredient|tojson }}' draggable="true">
+                <div class="recipe-catalog-copy"><strong>{{ ingredient.name }}</strong><span>{{ ingredient.category or 'Ingrediente' }} · {{ ingredient.base_unit }}{% if not ingredient.is_active %} · Inactivo{% endif %}</span></div>
+                <div class="recipe-catalog-actions">
+                  <button class="text-action" type="button" data-add-recipe-ingredient {{ 'hidden' if ingredient.id in selected_dish_ingredient_ids else '' }}>Añadir</button>
+                  <button class="text-action text-action-danger" type="button" data-remove-recipe-assignment {{ 'hidden' if ingredient.id not in selected_dish_ingredient_ids else '' }}>Quitar</button>
+                  <button class="text-action" type="button" data-edit-recipe-ingredient>Editar</button>
+                  <button class="text-action" type="button" data-copy-recipe-ingredient>Copiar</button>
+                </div>
+              </li>
+            {% endfor %}
+          </ul>
+          <p class="planner-empty" data-recipe-catalog-empty {{ 'hidden' if ingredients else '' }}>Todavía no hay ingredientes. Créelos aquí mismo.</p>
+          <p class="recipe-catalog-note">«Quitar» solo lo elimina de este plato; nunca borra el ingrediente de la base de datos.</p>
+          <p class="planner-drop-status" data-recipe-editor-status role="status" aria-live="polite">Los cambios de ingredientes se guardan junto con el plato.</p>
+        </section>
+      </div>
+
+    {% elif admin_section == 'recipe-ingredients' %}
+      <section class="admin-card admin-form-panel"><header class="admin-card-header"><span class="admin-card-icon">＋</span><div><h3>Añadir ingrediente a receta</h3><p>Indica la cantidad para las raciones de referencia del plato.</p></div></header>
+        <form class="admin-form" method="post" action="{{ url_for('main.admin_create', resource='recipe-ingredients') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+          <label>Plato<select name="dish_id" required><option value="">Selecciona un plato</option>{% for dish in dishes %}<option value="{{ dish.id }}">{{ dish.title }}</option>{% endfor %}</select></label>
+          <label>Ingrediente<select name="ingredient_id" required><option value="">Selecciona un ingrediente</option>{% for ingredient in ingredients %}<option value="{{ ingredient.id }}">{{ ingredient.name }} ({{ ingredient.base_unit }})</option>{% endfor %}</select></label>
+          <label>Cantidad en la unidad base<input name="quantity" type="number" min="0.001" step="0.001" required /></label><label>Notas<input name="notes" maxlength="500" /></label>
+          <button class="button button-primary" type="submit">Añadir ingrediente</button>
+        </form>
+      </section>
+
+    {% elif admin_section == 'recipe-steps' %}
+      <section class="admin-card admin-form-panel"><header class="admin-card-header"><span class="admin-card-icon">☷</span><div><h3>Añadir paso de preparación</h3><p>Los pasos se muestran por su posición.</p></div></header>
+        <form class="admin-form" method="post" action="{{ url_for('main.admin_create', resource='recipe-steps') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+          <label>Plato<select name="dish_id" required><option value="">Selecciona un plato</option>{% for dish in dishes %}<option value="{{ dish.id }}">{{ dish.title }}</option>{% endfor %}</select></label>
+          <div class="admin-field-row"><label>Número de paso<input name="position" type="number" min="1" required /></label><label>Duración (min)<input name="duration_minutes" type="number" min="0" /></label></div>
+          <label>Título<input name="title" maxlength="140" /></label><label>Instrucciones<textarea name="instructions" rows="4" maxlength="5000" required></textarea></label>
+          <label>Ruta de imagen<input name="image_path" placeholder="UUID-HOGAR/steps/paso-1.webp" /></label>
+          <button class="button button-primary" type="submit">Añadir paso</button>
+        </form>
+      </section>
+
+    {% elif admin_section == 'weekly-menus' %}
+      <section class="admin-card admin-form-panel"><header class="admin-card-header"><span class="admin-card-icon">▦</span><div><h3>Crear menú semanal</h3><p>La semana debe empezar en lunes. El hogar puede tener varios menús activos.</p></div></header>
+        <form class="admin-form" method="post" action="{{ url_for('main.admin_create', resource='weekly-menus') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+          <label>Título<input name="title" maxlength="100" value="Menú semanal" required /></label><label>Lunes de inicio<input name="week_start_date" type="date" required /></label>
+          <label>Propietario del menú<select name="owner_user_id"><option value="">Compartido / sin asignar</option>{% for member in members %}<option value="{{ member.user_id }}">{{ member.user_id }} · {{ member.role }}</option>{% endfor %}</select><span class="field-hint">Asigna el UUID que aparece en Administración → Miembros para habilitar «Solo mis menús» en la compra.</span></label>
+          <label>Estado<select name="status"><option value="planning">En planificación</option><option value="active">Activo</option><option value="archived">Archivado</option></select></label>
+          <button class="button button-primary" type="submit">Crear menú</button>
+        </form>
+      </section>
+
+    {% elif admin_section == 'menu-entries' %}
+      <div class="menu-planner-layout">
+        <section class="admin-card menu-planner-preview">
+          <header class="admin-card-header"><span class="admin-card-icon">▦</span><div><h3>Composición del menú</h3><p>Selecciona un menú para ver y organizar sus comidas.</p></div></header>
+          <form class="menu-picker" method="get" action="{{ url_for('main.admin_panel') }}">
+            <input type="hidden" name="section" value="menu-entries" />
+            <label for="planned-menu-select">Menú semanal</label>
+            <div class="menu-picker-controls"><select id="planned-menu-select" name="menu_id" required {% if not menus %}disabled{% endif %}>{% if not menus %}<option value="">Todavía no hay menús</option>{% endif %}{% for menu in menus %}<option value="{{ menu.id }}" {{ 'selected' if selected_menu_id == menu.id else '' }}>{{ menu.title }} · {{ menu.week_start_date }} · {{ menu.status }}</option>{% endfor %}</select><button class="button button-secondary" type="submit" {% if not menus %}disabled{% endif %}>Ver menú</button></div>
+          </form>
+          {% if selected_menu %}
+            <div class="planner-menu-meta"><strong>{{ selected_menu.title }}</strong><span>Semana del {{ selected_menu.week_start_date }} · {{ selected_menu_entries|length }} comida(s)</span></div>
+            <p class="calendar-instructions">Arrastra un plato hasta el día y la comida deseados. También puedes elegirlo en la lista y tocar «Añadir aquí».</p>
+            <div class="calendar-day-picker" role="tablist" aria-label="Día de la semana">
+              {% for day in planner_days %}<button type="button" class="calendar-day-tab {{ 'is-active' if loop.first else '' }}" role="tab" aria-selected="{{ 'true' if loop.first else 'false' }}" aria-controls="calendar-day-{{ loop.index0 }}" data-calendar-day-button="calendar-day-{{ loop.index0 }}"><span>{{ day.weekday_short }}</span><strong>{{ day.day_number }}</strong></button>{% endfor %}
+            </div>
+            <div class="week-calendar-scroll">
+              <div class="week-calendar-grid">
+                {% for day in planner_days %}
+                  <section id="calendar-day-{{ loop.index0 }}" class="week-day-column {{ 'is-active' if loop.first else '' }}" role="tabpanel" data-calendar-day>
+                    <header class="week-day-heading"><strong>{{ day.weekday }}</strong><span>{{ day.date }}</span></header>
+                    {% for meal in day.meals %}
+                      <div class="week-meal-slot" data-drop-target data-planned-for="{{ day.date }}" data-meal-type="{{ meal.id }}" data-next-position="{{ meal.next_position }}" aria-label="{{ day.weekday }}, {{ meal.label }}">
+                        <div class="week-meal-heading"><strong>{{ meal.label }}</strong>{% if meal.entries %}<span>{{ meal.entries|length }}</span>{% endif %}</div>
+                        {% for entry in meal.entries %}
+                          <article class="week-planned-dish">
+                            <strong>{{ entry.dish_title }}</strong><small>{{ entry.servings }} raciones</small>
+                            <div class="week-planned-actions"><a class="text-action" href="{{ url_for('main.admin_edit', resource='menu-entries', record_id=entry.id, return_section='menu-entries', return_menu_id=selected_menu_id) }}">Editar</a>
+                              <form method="post" action="{{ url_for('main.admin_delete', resource='menu-entries', record_id=entry.id) }}" data-confirm="¿Eliminar esta comida del menú?">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}" /><input type="hidden" name="menu_id" value="{{ selected_menu_id }}" />
+                                <button class="icon-button planner-remove-button" type="submit" aria-label="Eliminar {{ entry.dish_title }} del menú" title="Eliminar del menú">×</button>
+                              </form>
+                            </div>
+                          </article>
+                        {% else %}<span class="week-slot-empty">Suelta aquí</span>{% endfor %}
+                        <button class="week-slot-add" type="button" data-use-slot>＋ Añadir aquí</button>
+                      </div>
+                    {% endfor %}
+                  </section>
+                {% endfor %}
+              </div>
+            </div>
+            <p class="planner-drop-status" data-planner-drop-status role="status" aria-live="polite">Elige un plato en la lista o arrástralo a una casilla.</p>
+          {% else %}
+            <p class="planner-empty">Crea primero un menú semanal para empezar a planificar.</p>
+            <a class="button button-primary" href="{{ url_for('main.admin_panel', section='weekly-menus') }}">Crear menú semanal</a>
+          {% endif %}
+        </section>
+
+        <section class="admin-card planner-dish-browser">
+          <header class="admin-card-header"><span class="admin-card-icon">♨</span><div><h3>Platos</h3><p>Busca, consulta ingredientes y gestiona tus platos.</p></div></header>
+          <label class="planner-search-label" for="planner-dish-search">Buscar plato</label>
+          <input id="planner-dish-search" class="planner-dish-search" type="search" placeholder="Nombre o ingrediente…" data-planner-dish-search />
+          <p class="planner-search-count" data-planner-dish-count aria-live="polite">{{ dishes|length }} plato(s)</p>
+          <p class="planner-selection-status" data-planner-selection-status aria-live="polite">Arrastra un plato a una casilla o pulsa «Elegir» y después «Añadir aquí».</p>
+          <p class="planner-empty" data-planner-dish-empty hidden>No se encontraron platos que coincidan.</p>
+          {% if dishes %}
+            <ul class="planner-dish-list">
+              {% for dish in dishes %}
+                <li class="planner-dish-row" data-planner-dish data-dish-id="{{ dish.id }}" data-search-text="{{ (dish.title ~ ' ' ~ dish.ingredient_search_text)|lower }}" draggable="{{ 'true' if dish.is_active else 'false' }}">
+                  <div class="planner-dish-copy"><strong>{{ dish.title }}</strong><span title="{{ dish.ingredient_preview }}">{{ dish.ingredient_preview or 'Sin ingredientes añadidos' }}</span></div>
+                  <div class="planner-dish-actions">
+                    {% if selected_menu and dish.is_active %}<button class="text-action planner-select-dish" type="button" data-select-planner-dish aria-pressed="false">Elegir</button>{% elif not dish.is_active %}<span class="planner-inactive-label">Inactivo</span>{% endif %}
+                    <a class="text-action" href="{{ url_for('main.admin_panel', section='dishes', dish_id=dish.id) }}">Editar</a>
+                    <a class="text-action" href="{{ url_for('main.admin_edit', resource='dishes', record_id=dish.id, return_section='menu-entries', return_menu_id=selected_menu_id, copy='1') }}">Copiar</a>
+                    <form method="post" action="{{ url_for('main.admin_delete', resource='dishes', record_id=dish.id) }}" data-confirm="¿Eliminar el plato «{{ dish.title }}»?">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token }}" /><input type="hidden" name="menu_id" value="{{ selected_menu_id }}" />
+                      <button class="text-action text-action-danger" type="submit">Eliminar</button>
+                    </form>
+                  </div>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="planner-empty">Todavía no hay platos. Puedes crearlos en la sección Platos.</p>
+          {% endif %}
+        </section>
+      </div>
+
+      {% if selected_menu %}<details id="add-meal" class="admin-card planner-add-meal">
+        <summary class="planner-manual-summary">Planificar con formulario</summary>
+        <p class="planner-empty">Para definir raciones, notas y otros detalles al crear la comida.</p>
+        <form class="admin-form" method="post" action="{{ url_for('main.admin_create', resource='menu-entries') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+          <input type="hidden" name="weekly_menu_id" value="{{ selected_menu_id }}" />
+          <label>Plato<select name="dish_id" required><option value="">Selecciona un plato</option>{% for dish in dishes if dish.is_active %}<option value="{{ dish.id }}" {{ 'selected' if planned_dish_id == dish.id else '' }}>{{ dish.title }}</option>{% endfor %}</select></label>
+          <div class="admin-field-row"><label>Fecha<input name="planned_for" type="date" min="{{ selected_menu.week_start_date }}" max="{{ selected_menu_week_end }}" value="{{ selected_menu.week_start_date }}" required /></label><label>Comida<select name="meal_type"><option value="breakfast">Desayuno</option><option value="snack">Snack</option><option value="lunch" selected>Almuerzo</option><option value="dinner">Cena</option><option value="other">Otros</option></select></label></div>
+          <div class="admin-field-row"><label>Raciones<input name="servings" type="number" min="0.01" step="0.01" value="1" required /></label><label>Orden<input name="position" type="number" min="0" step="1" value="0" /></label></div>
+          <label>Notas<textarea name="notes" rows="2" maxlength="1000"></textarea></label><button class="button button-primary" type="submit">Añadir al menú</button>
+        </form>
+      </details>{% endif %}
+
+    {% elif admin_section == 'shopping-lists' %}
+      <section class="admin-card admin-form-panel"><header class="admin-card-header"><span class="admin-card-icon">☑</span><div><h3>Listas generadas</h3><p>Las listas se crean desde el menú activo para agregar ingredientes y cantidades.</p></div></header><a class="button button-primary" href="{{ url_for('main.shopping') }}">Ir a Lista de la compra</a></section>
+
+    {% elif admin_section == 'shopping-items' %}
+      <section class="admin-card admin-form-panel"><header class="admin-card-header"><span class="admin-card-icon">＋</span><div><h3>Añadir artículo manual</h3><p>Para productos que no formen parte de una receta.</p></div></header>
+        <form class="admin-form" method="post" action="{{ url_for('main.admin_create', resource='shopping-items') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+          <label>Lista de compra<select name="shopping_list_id" required><option value="">Genera primero una lista semanal</option>{% for item in shopping_lists %}<option value="{{ item.id }}">{{ item.menu_title }} · {{ item.status }}</option>{% endfor %}</select></label>
+          <label>Artículo<input name="name_snapshot" maxlength="140" required placeholder="Bolsas reutilizables" /></label>
+          <div class="admin-field-row"><label>Cantidad<input name="quantity" type="number" min="0.001" step="0.001" /></label><label>Unidad<select name="unit"><option value="">Sin unidad</option><option value="g">g</option><option value="ml">ml</option><option value="ud">unidad</option></select></label></div>
+          <label>Supermercado<select name="supermarket_id"><option value="">Sin asignar</option>{% for store in supermarkets %}<option value="{{ store.id }}">{{ store.name }}</option>{% endfor %}</select></label>
+          <button class="button button-primary" type="submit">Añadir artículo</button>
+        </form>
+      </section>
+
+    {% elif admin_section == 'members' %}
+      <section class="admin-card admin-form-panel"><header class="admin-card-header"><span class="admin-card-icon">♧</span><div><h3>Añadir miembro</h3><p>Crea primero su cuenta en Supabase Auth y usa su UUID.</p></div></header>
+        <form class="admin-form" method="post" action="{{ url_for('main.admin_create', resource='members') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}" /><label>UUID de la cuenta<input name="user_id" required placeholder="UUID de Authentication → Users" /></label><button class="button button-primary" type="submit">Añadir como miembro</button></form>
+      </section>
+    {% endif %}
+  {% endif %}
+{% endblock %}

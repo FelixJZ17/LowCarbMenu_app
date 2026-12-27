@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+
+{% block content %}
+  {% if menu_data %}
+    <section class="section-intro">
+      <div>
+        <span class="eyebrow">MENÚ SEMANAL{% if menu_data.menu_count > 1 %} · {{ menu_data.menu_count }} MENÚS ACTIVOS{% endif %}</span>
+        <h2>{{ menu_data.title }}</h2>
+        <p>{% if menu_data.menu_count > 1 %}Vista combinada de los {{ menu_data.menu_count }} menús activos de esta semana.{% else %}Una vista clara de lo que toca preparar, día a día.{% endif %}</p>
+      </div>
+      <div class="menu-header-tools">
+        <div class="segmented-control" aria-label="Vista del menú">
+          <a class="{{ 'is-selected' if view == 'list' else '' }}" href="{{ url_for('main.menu', view='list', page=1) }}"><span aria-hidden="true">☷</span> Lista</a>
+          <a class="{{ 'is-selected' if view == 'calendar' else '' }}" href="{{ url_for('main.menu', view='calendar', page=1) }}"><span aria-hidden="true">▦</span> Semana</a>
+        </div>
+        <button class="button button-secondary" type="button" data-pdf-report="menu">Descargar informe PDF</button>
+        <div class="weekly-nutrition-header">
+          <span class="eyebrow">TOTAL DE LA SEMANA</span>
+          <strong>{{ nutrition_summary.total.kcal|round(0)|int }} kcal</strong>
+          <small>Proteínas {{ nutrition_summary.total.proteins|round(1) }} g · Grasas {{ nutrition_summary.total.fat|round(1) }} g · Carbohidratos {{ nutrition_summary.total.carbohydrates|round(1) }} g</small>
+          {% if not nutrition_summary.complete %}<small class="nutrition-note">Datos parciales: faltan valores en algunos ingredientes.</small>{% endif %}
+        </div>
+      </div>
+    </section>
+
+    {% if not pagination.total %}
+      <section class="empty-state"><div class="empty-illustration" aria-hidden="true">▦</div><span class="eyebrow">MENÚ SEMANAL</span><h2>Tu semana todavía está libre</h2><p>Añade platos a los días y momentos de comida de este menú para empezar a planificar.</p></section>
+    {% elif view == 'calendar' %}
+      <div class="calendar-scroll" role="region" aria-label="Calendario semanal" tabindex="0">
+        <div class="calendar-grid">
+          <div class="calendar-corner">COMIDA</div>
+          {% for day in calendar_days %}
+            {% set day_nutrition = nutrition_summary.days.get(day.isoformat()) %}
+            <div class="calendar-day-heading">
+              <span>{{ day|weekday_short_es|upper }}</span>
+              {% if day_nutrition %}<strong>{{ day_nutrition.kcal|round(0)|int }} kcal</strong><small>P {{ day_nutrition.proteins|round(1) }} g · G {{ day_nutrition.fat|round(1) }} g · C {{ day_nutrition.carbohydrates|round(1) }} g</small>{% endif %}
+            </div>
+          {% endfor %}
+          {% for row in calendar_rows %}
+            <div class="calendar-meal-label">{{ row.label }}</div>
+            {% for cell in row.cells %}
+              <div class="calendar-cell {{ 'has-meal' if cell.entries else '' }}" aria-label="{{ row.label }}, {{ cell.date|weekday_es }}">
+                {% for entry in cell.entries %}<div class="calendar-dish"><strong><a href="{{ url_for('main.kitchen', dish=entry.dish.id) }}#recipe-{{ entry.dish.id }}">{{ entry.dish.title }}</a></strong><span>{{ entry.servings|quantity_es }} {{ 'ración' if entry.servings|float == 1 else 'raciones' }}</span>{% if entry.nutrition %}<small>{{ entry.nutrition.total.kcal|round(0)|int }} kcal · P {{ entry.nutrition.total.proteins|round(1) }} g · G {{ entry.nutrition.total.fat|round(1) }} g · C {{ entry.nutrition.total.carbohydrates|round(1) }} g</small>{% endif %}</div>{% else %}<span class="calendar-dash">·</span>{% endfor %}
+              </div>
+            {% endfor %}
+          {% endfor %}
+        </div>
+      </div>
+      <p class="calendar-hint">Desliza horizontalmente para ver todos los días.</p>
+    {% else %}
+      <div class="menu-days-list">
+        {% for day_group in day_groups %}
+          <section class="daily-menu-group">
+            <header class="daily-menu-heading">
+              <h3>{{ day_group.day|weekday_es|upper }}</h3>
+              {% if day_group.nutrition %}<div class="daily-menu-total"><strong>{{ day_group.nutrition.kcal|round(0)|int }} kcal</strong><span>Proteínas {{ day_group.nutrition.proteins|round(1) }} g · Grasas {{ day_group.nutrition.fat|round(1) }} g · Carbohidratos {{ day_group.nutrition.carbohydrates|round(1) }} g</span></div>{% endif %}
+            </header>
+            <div class="dish-list">
+              {% for entry in day_group.entries %}
+                <article class="menu-card">
+                  {% if entry.dish.cover_image_path %}<img class="menu-card-image" data-lazy-path="{{ entry.dish.cover_image_path }}" alt="{{ entry.dish.title }}" loading="lazy" decoding="async" />{% else %}<div class="image-placeholder menu-card-image" aria-hidden="true"><span>✳</span></div>{% endif %}
+                  <div class="menu-card-copy"><span class="meal-tag">{{ entry.meal_type|meal_label }}</span><h3><a class="menu-dish-link" href="{{ url_for('main.kitchen', dish=entry.dish.id) }}#recipe-{{ entry.dish.id }}">{{ entry.dish.title }}</a></h3><p>{{ entry.dish.summary or 'Un plato para disfrutar sin prisas.' }}</p></div>
+                  <div class="menu-card-meta">
+                    <span>◉ {{ entry.servings|quantity_es }} {{ 'ración' if entry.servings|float == 1 else 'raciones' }}</span>
+                    {% set total_minutes = (entry.dish.preparation_minutes or 0) + (entry.dish.cooking_minutes or 0) %}{% if total_minutes %}<span>◷ {{ total_minutes }} min</span>{% endif %}
+                    {% if entry.nutrition %}<small>Por ración: {{ entry.nutrition.per_serving.kcal|round(0)|int }} kcal · P {{ entry.nutrition.per_serving.proteins|round(1) }} g · G {{ entry.nutrition.per_serving.fat|round(1) }} g · C {{ entry.nutrition.per_serving.carbohydrates|round(1) }} g</small><small>Total planificado: {{ entry.nutrition.total.kcal|round(0)|int }} kcal · P {{ entry.nutrition.total.proteins|round(1) }} g · G {{ entry.nutrition.total.fat|round(1) }} g · C {{ entry.nutrition.total.carbohydrates|round(1) }} g</small>{% endif %}
+                  </div>
+                </article>
+              {% endfor %}
+            </div>
+          </section>
+        {% endfor %}
+      </div>
+      {% if pagination.total_pages > 1 %}
+        <nav class="pagination" aria-label="Paginación">
+          <span>{{ (pagination.page - 1) * pagination.page_size + 1 }}–{{ [pagination.page * pagination.page_size, pagination.total]|min }} de {{ pagination.total }}</span>
+          <div class="pagination-buttons">
+            {% if pagination.has_previous %}<a class="icon-button" href="{{ url_for('main.menu', view=view, page=pagination.page - 1) }}" aria-label="Página anterior">←</a>{% else %}<button class="icon-button" disabled aria-label="Página anterior">←</button>{% endif %}
+            <span>Página {{ pagination.page }} de {{ pagination.total_pages }}</span>
+            {% if pagination.has_next %}<a class="icon-button" href="{{ url_for('main.menu', view=view, page=pagination.page + 1) }}" aria-label="Página siguiente">→</a>{% else %}<button class="icon-button" disabled aria-label="Página siguiente">→</button>{% endif %}
+          </div>
+        </nav>
+      {% endif %}
+    {% endif %}
+  {% else %}
+    <section class="empty-state"><div class="empty-illustration" aria-hidden="true">▦</div><span class="eyebrow">MENÚ SEMANAL</span><h2>Todavía no hay un menú activo</h2><p>Cuando marques un menú semanal como activo, aquí tendrás tus comidas organizadas para toda la semana.</p></section>
+  {% endif %}
+
+  {% if menu_data %}<script type="application/json" id="menu-report-data">{{ menu_report_entries|tojson }}</script>{% endif %}
+
+  {% if available_menus %}
+    <section class="menu-switcher">
+      <header><div><span class="eyebrow">PLANIFICACIÓN DEL HOGAR</span><h2>Cambiar menús activos</h2><p>Todos los miembros pueden activar o dejar de usar menús. La compra se recalcula automáticamente.</p></div></header>
+      <div class="menu-switcher-list">
+        {% for menu in available_menus %}
+          <article class="menu-switcher-row">
+            <div class="menu-switcher-copy"><strong>{{ menu.title }}</strong><span>{% if menu.owner_user_id %}Propietario: {{ menu.owner_user_id }} · {% else %}Compartido · {% endif %}Semana del {{ menu.week_start_date|date_long_es }} · {% if menu.status == 'active' %}Activo{% elif menu.status == 'archived' %}Archivado{% else %}En planificación{% endif %}</span></div>
+            <form method="post" action="{{ url_for('main.menu_status', menu_id=menu.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+              {% if menu.status == 'active' %}<input type="hidden" name="status" value="planning" /><button class="button button-secondary" type="submit">Dejar de usar</button>{% else %}<input type="hidden" name="status" value="active" /><button class="button button-primary" type="submit">Usar este menú</button>{% endif %}
+            </form>
+          </article>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+{% endblock %}

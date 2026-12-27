@@ -1,0 +1,35 @@
+# Variables de entorno y credenciales locales
+.env
+.env.*
+!.env.example
+.flaskenv
+
+# Dependencias y artefactos de compilación
+node_modules/
+dist/
+coverage/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+*.egg-info/
+instance/
+*.sqlite3
+
+# Archivos de herramientas y registros locales
+.DS_Store
+*.log
+.idea/
+.vscode/
+.vercel/
+supabase/.temp/
+
+# Claves privadas y volcados locales
+*.pem
+*.key
+*.p12
+*.pfx
+*.dump
+*.sql.gz

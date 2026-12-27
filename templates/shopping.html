@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+
+{% block content %}
+  {% if not menu_data %}
+    <section class="empty-state"><div class="empty-illustration" aria-hidden="true">⌑</div><span class="eyebrow">LISTA DE LA COMPRA</span><h2>Primero necesitas un menú activo</h2><p>La lista suma los ingredientes de todos los menús activos del hogar.</p></section>
+  {% elif shopping_scope == 'personal' and not personal_menu_available %}
+    <section class="section-intro shopping-intro"><div><span class="eyebrow">COMPRA PERSONAL</span><h2>No tienes un menú activo asignado.</h2><p>Pide a una persona administradora que asigne uno de los menús del hogar a tu usuario.</p></div></section>
+    <form class="shopping-scope-selector" method="get" action="{{ url_for('main.shopping') }}">
+      <label for="shopping-scope-empty">Mostrar la compra de</label><select id="shopping-scope-empty" name="scope"><option value="household">Todos los menús activos del hogar</option><option value="personal" selected>Solo mis menús activos</option></select>
+      <input type="hidden" name="per_page" value="{{ shopping_per_page }}" /><input type="hidden" name="store" value="{{ store_filter }}" /><button class="button button-secondary" type="submit">Aplicar</button>
+    </form>
+  {% elif not shopping_list %}
+    <section class="section-intro shopping-intro"><div><span class="eyebrow">MENÚ ACTIVO · {{ menu_data.week_start_date|date_long_es|upper }}</span><h2>Compra solo lo necesario.</h2><p>{% if shopping_scope == 'personal' %}La lista incluirá solo tus menús activos.{% else %}Reunimos los ingredientes de todos los menús activos del hogar.{% endif %}</p></div></section>
+    <form class="shopping-scope-selector" method="get" action="{{ url_for('main.shopping') }}">
+      <label for="shopping-scope-empty">Mostrar la compra de</label><select id="shopping-scope-empty" name="scope"><option value="household" {{ 'selected' if shopping_scope == 'household' else '' }}>Todos los menús activos del hogar</option><option value="personal" {{ 'selected' if shopping_scope == 'personal' else '' }}>Solo mis menús activos</option></select>
+      <input type="hidden" name="per_page" value="{{ shopping_per_page }}" /><input type="hidden" name="store" value="{{ store_filter }}" /><button class="button button-secondary" type="submit">Aplicar</button>
+    </form>
+    <div class="generate-card">
+      <div class="generate-illustration" aria-hidden="true">⌑</div>
+      <div><span class="eyebrow">LISTA INTELIGENTE</span><h3>¿Qué falta en tu cesta?</h3><p>{% if shopping_scope == 'personal' %}Suma los ingredientes de tus menús activos y agrúpalos por supermercado.{% else %}Suma los ingredientes de todos los menús activos del hogar y agrúpalos por supermercado.{% endif %}</p></div>
+      <form method="post" action="{{ url_for('main.shopping_generate') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}" /><input type="hidden" name="per_page" value="{{ shopping_per_page }}" /><input type="hidden" name="store" value="{{ store_filter }}" /><input type="hidden" name="scope" value="{{ shopping_scope }}" /><button class="button button-primary" type="submit">Generar lista <span aria-hidden="true">↗</span></button></form>
+    </div>
+  {% else %}
+    <section class="section-intro shopping-intro">
+      <div><span class="eyebrow">{{ menu_data.week_start_date|date_long_es }} · {{ pagination.total }} PRODUCTOS</span><h2>Una compra más ordenada.</h2><p>{% if shopping_scope == 'personal' %}Lista de tus menús activos.{% else %}Lista de todos los menús activos del hogar.{% endif %} Marca cada producto al encontrarlo.</p></div>
+      <div class="shopping-actions">
+        <form method="post" action="{{ url_for('main.shopping_generate') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}" /><input type="hidden" name="per_page" value="{{ shopping_per_page }}" /><input type="hidden" name="store" value="{{ store_filter }}" /><input type="hidden" name="scope" value="{{ shopping_scope }}" /><button class="button button-secondary" type="submit">↻ Actualizar cantidades</button></form>
+        <button class="button button-secondary" type="button" data-pdf-report="shopping">Descargar PDF</button>
+        <button class="button button-primary" type="button" data-share-shopping>Compartir por WhatsApp</button>
+      </div>
+    </section>
+    <p class="share-feedback" data-share-feedback role="status" aria-live="polite"></p>
+    <section class="shopping-cost-summary"><div><span class="eyebrow">COSTE ESTIMADO DE LA COMPRA</span><strong>{{ price_currency }} {{ estimated_cost|quantity_es }}</strong></div><p>{% if cost_complete %}Precio calculado redondeando a paquetes completos.{% else %}Estimación parcial: revisa los ingredientes sin precio o equivalencia de paquete.{% endif %}</p></section>
+    <section class="shopping-summary">
+      <div><span class="summary-number">{{ checked_count }}<span>/{{ pagination.total }}</span></span><span class="summary-caption">productos en la cesta</span></div>
+      <div class="progress-track"><span style="width: {{ ((checked_count / pagination.total * 100)|round|int) if pagination.total else 0 }}%"></span></div>
+      <form class="store-filter" method="get" action="{{ url_for('main.shopping') }}">
+        <label for="store-filter-select">Supermercado</label>
+        <select id="store-filter-select" name="store"><option value="">Todos</option>{% for store in stores %}<option value="{{ store.id }}" {{ 'selected' if store_filter == store.id else '' }}>{{ store.name }}</option>{% endfor %}</select>
+        <label for="shopping-per-page">Mostrar productos</label>
+        <div class="store-filter-controls"><select id="shopping-per-page" name="per_page">{% for value, label in [('20', '20'), ('50', '50'), ('100', '100'), ('all', 'Todos')] %}<option value="{{ value }}" {{ 'selected' if shopping_per_page == value else '' }}>{{ label }}</option>{% endfor %}</select><button class="button button-secondary" type="submit">Aplicar</button></div>
+        <label for="shopping-scope">Menús incluidos</label>
+        <select id="shopping-scope" name="scope"><option value="household" {{ 'selected' if shopping_scope == 'household' else '' }}>Todos los menús activos</option><option value="personal" {{ 'selected' if shopping_scope == 'personal' else '' }}>Solo mis menús</option></select>
+      </form>
+    </section>
+
+    {% if items %}
+      <div class="shopping-list">
+        <div class="shopping-list-header"><span></span><span>Producto</span><span>Cantidad</span><span>Coste</span><span>Incluido en menús</span><span>Supermercado</span></div>
+        {% for item in items %}
+          <form class="shopping-row {{ 'is-checked' if item.is_checked else '' }}" method="post" action="{{ url_for('main.shopping_toggle', item_id=item.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+            <input type="hidden" name="checked" value="{{ 'false' if item.is_checked else 'true' }}" />
+            <input type="hidden" name="page" value="{{ pagination.page }}" />
+            <input type="hidden" name="store" value="{{ store_filter }}" />
+            <input type="hidden" name="per_page" value="{{ shopping_per_page }}" />
+            <input type="hidden" name="scope" value="{{ shopping_scope }}" />
+            <button class="custom-checkbox {{ 'is-checked' if item.is_checked else '' }}" type="submit" aria-label="{{ 'Desmarcar' if item.is_checked else 'Marcar' }} {{ item.name_snapshot }} como comprado">✓</button>
+             <span class="shopping-name">{% if item.ingredient_id %}<a href="{{ url_for('main.ingredient_detail', ingredient_id=item.ingredient_id) }}">{{ item.name_snapshot }}</a>{% else %}{{ item.name_snapshot }}{% endif %}</span>
+            <span class="shopping-quantity">{% if item.quantity is not none %}{{ item.quantity|quantity_es }} {{ item.unit or '' }}{% else %}A elección{% endif %}</span>
+            <span class="shopping-cost" title="Coste estimado por paquetes completos">{% if item.estimated_cost is not none %}{{ price_currency }} {{ item.estimated_cost|quantity_es }}{% else %}—{% endif %}</span>
+            <span class="shopping-menu-origins">{% if item.menu_titles %}{{ item.menu_titles|join(', ') }}{% elif item.is_custom %}Artículo manual{% else %}—{% endif %}</span>
+            <span class="store-cell">
+              {% if item.store and item.store.logo_path %}<img class="store-logo" data-lazy-path="{{ item.store.logo_path }}" alt="Logo de {{ item.store.name }}" loading="lazy" decoding="async" />{% else %}<span class="store-name">{{ item.store.name if item.store else 'Sin supermercado' }}</span>{% endif %}
+            </span>
+          </form>
+        {% endfor %}
+      </div>
+      {% if pagination.total_pages > 1 %}
+        <nav class="pagination" aria-label="Paginación">
+          <span>{{ (pagination.page - 1) * pagination.page_size + 1 }}–{{ [pagination.page * pagination.page_size, pagination.total]|min }} de {{ pagination.total }}</span>
+          <div class="pagination-buttons">
+            {% if pagination.has_previous %}<a class="icon-button" href="{{ url_for('main.shopping', page=pagination.page - 1, store=store_filter, per_page=shopping_per_page, scope=shopping_scope) }}" aria-label="Página anterior">←</a>{% else %}<button class="icon-button" disabled aria-label="Página anterior">←</button>{% endif %}
+            <span>Página {{ pagination.page }} de {{ pagination.total_pages }}</span>
+            {% if pagination.has_next %}<a class="icon-button" href="{{ url_for('main.shopping', page=pagination.page + 1, store=store_filter, per_page=shopping_per_page, scope=shopping_scope) }}" aria-label="Página siguiente">→</a>{% else %}<button class="icon-button" disabled aria-label="Página siguiente">→</button>{% endif %}
+          </div>
+        </nav>
+      {% endif %}
+    {% else %}
+      <div class="empty-filter"><span>⌕</span><p>{% if pagination.total %}No hay productos para este supermercado.{% else %}La lista está vacía. Revisa que tus platos tengan ingredientes y recetas activas.{% endif %}</p></div>
+    {% endif %}
+    <script type="application/json" id="shopping-report-data">{{ report_items|tojson }}</script>
+    <script type="application/json" id="shopping-share-data">{{ share_ingredients|tojson }}</script>
+  {% endif %}
+{% endblock %}

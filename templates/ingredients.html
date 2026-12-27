@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <section class="section-intro catalog-intro">
+    <div><span class="eyebrow">CATÁLOGO DEL HOGAR</span><h2>Ingredientes</h2><p>Consulta precios, unidades, supermercados y valores nutricionales.</p></div>
+    <form class="catalog-search" method="get" action="{{ url_for('main.ingredients') }}"><label class="sr-only" for="ingredient-search">Buscar ingredientes</label><input id="ingredient-search" type="search" name="q" value="{{ search_query }}" placeholder="Buscar ingrediente o categoría" /><button class="button button-secondary" type="submit">Buscar</button></form>
+  </section>
+
+  {% if ingredients %}
+    <div class="catalog-table-wrap" role="region" aria-label="Tabla de ingredientes" tabindex="0">
+      <table class="catalog-table">
+        <thead><tr><th>Ingrediente</th><th>Unidad</th><th>kcal / 100</th><th>Proteínas</th><th>Grasas</th><th>Carbohidratos</th><th>Precio / paquete</th><th>Supermercado</th><th>Estado</th></tr></thead>
+        <tbody>
+          {% for ingredient in ingredients %}
+            <tr>
+              <td><a href="{{ url_for('main.ingredient_detail', ingredient_id=ingredient.id) }}">{{ ingredient.name }}</a><small>{{ ingredient.category or 'Sin categoría' }}</small></td>
+              <td>{{ ingredient.base_unit }}</td>
+              <td>{{ ingredient.calories_per_100g|quantity_es if ingredient.calories_per_100g is not none else '—' }}</td>
+              <td>{{ ingredient.protein_per_100g|quantity_es if ingredient.protein_per_100g is not none else '—' }}{% if ingredient.protein_per_100g is not none %} g{% endif %}</td>
+              <td>{{ ingredient.fat_per_100g|quantity_es if ingredient.fat_per_100g is not none else '—' }}{% if ingredient.fat_per_100g is not none %} g{% endif %}</td>
+              <td>{{ ingredient.carbohydrates_per_100g|quantity_es if ingredient.carbohydrates_per_100g is not none else '—' }}{% if ingredient.carbohydrates_per_100g is not none %} g{% endif %}</td>
+              <td>{% if ingredient.price is not none %}{{ price_currency }} {{ ingredient.price|quantity_es }} / {{ ingredient.package_quantity|quantity_es }} {{ ingredient.package_unit }}{% else %}—{% endif %}</td>
+              <td>{{ ingredient.supermarket_name }}</td>
+              <td><span class="catalog-status {{ 'is-active' if ingredient.is_active else '' }}">{{ 'Activo' if ingredient.is_active else 'Inactivo' }}</span></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if pagination.total_pages > 1 %}
+      <nav class="pagination" aria-label="Paginación de ingredientes"><span>{{ (pagination.page - 1) * pagination.page_size + 1 }}–{{ [pagination.page * pagination.page_size, pagination.total]|min }} de {{ pagination.total }}</span><div class="pagination-buttons">{% if pagination.has_previous %}<a class="icon-button" href="{{ url_for('main.ingredients', page=pagination.page - 1, q=search_query) }}" aria-label="Página anterior">←</a>{% else %}<button class="icon-button" disabled aria-label="Página anterior">←</button>{% endif %}<span>Página {{ pagination.page }} de {{ pagination.total_pages }}</span>{% if pagination.has_next %}<a class="icon-button" href="{{ url_for('main.ingredients', page=pagination.page + 1, q=search_query) }}" aria-label="Página siguiente">→</a>{% else %}<button class="icon-button" disabled aria-label="Página siguiente">→</button>{% endif %}</div></nav>
+    {% endif %}
+  {% else %}
+    <section class="empty-state catalog-empty"><div class="empty-illustration" aria-hidden="true">✳</div><span class="eyebrow">INGREDIENTES</span><h2>No hay ingredientes para mostrar</h2><p>{% if search_query %}Prueba con otro término de búsqueda.{% else %}Cuando añadas ingredientes en Administración, aparecerán aquí.{% endif %}</p></section>
+  {% endif %}
+{% endblock %}

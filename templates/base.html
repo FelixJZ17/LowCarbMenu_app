@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f6f5ef" />
+    <meta name="description" content="DailyMealsApp: planificad el menú semanal, organizad la compra y cocinad paso a paso." />
+    <title>{{ page_title|default('DailyMealsApp') }} — DailyMealsApp</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}" />
+    <script defer src="{{ url_for('static', filename='js/app.js') }}"></script>
+  </head>
+  <body>
+    {% if current_user %}
+      <div class="app-shell">
+        <aside class="sidebar">
+          <a class="brand" href="{{ url_for('main.index') }}" aria-label="DailyMealsApp, inicio">
+            <span class="brand-mark">m</span>
+            <span>DailyMealsApp<small>tu semana, bien servida</small></span>
+          </a>
+          <div class="sidebar-label">TU HOGAR</div>
+          {% if current_household %}<div class="sidebar-household-name" title="{{ current_household.name }}">{{ current_household.name }}</div>{% endif %}
+          <nav class="main-navigation {{ 'has-admin' if current_household and current_household.role == 'admin' else '' }}" aria-label="Secciones principales">
+            <a class="nav-link {{ 'is-active' if active_section == 'menu' else '' }}" href="{{ url_for('main.menu') }}" {% if active_section == 'menu' %}aria-current="page"{% endif %}>
+              <span class="nav-icon" aria-hidden="true">▦</span><span>TU MENÚ</span>
+            </a>
+            <a class="nav-link {{ 'is-active' if active_section == 'shopping' else '' }}" href="{{ url_for('main.shopping') }}" {% if active_section == 'shopping' %}aria-current="page"{% endif %}>
+              <span class="nav-icon" aria-hidden="true">☑</span><span>Lista de la compra</span>
+            </a>
+            <a class="nav-link {{ 'is-active' if active_section == 'ingredients' else '' }}" href="{{ url_for('main.ingredients') }}" {% if active_section == 'ingredients' %}aria-current="page"{% endif %}>
+              <span class="nav-icon" aria-hidden="true">✳</span><span>Ingredientes</span>
+            </a>
+            <a class="nav-link {{ 'is-active' if active_section == 'dishes' else '' }}" href="{{ url_for('main.dishes') }}" {% if active_section == 'dishes' %}aria-current="page"{% endif %}>
+              <span class="nav-icon" aria-hidden="true">♨</span><span>Platos</span>
+            </a>
+            <a class="nav-link {{ 'is-active' if active_section == 'kitchen' else '' }}" href="{{ url_for('main.kitchen') }}" {% if active_section == 'kitchen' %}aria-current="page"{% endif %}>
+              <span class="nav-icon" aria-hidden="true">🍲</span><span>PREPARACIÓN DE PLATOS (Cocinar)</span>
+            </a>
+            {% if current_household and current_household.role == 'admin' %}
+              <a class="nav-link {{ 'is-active' if active_section == 'admin' else '' }}" href="{{ url_for('main.admin_panel') }}" {% if active_section == 'admin' %}aria-current="page"{% endif %}>
+                <span class="nav-icon" aria-hidden="true">⚙</span><span>Administración</span>
+              </a>
+            {% endif %}
+          </nav>
+          <div class="sidebar-note">
+            <span class="note-flower" aria-hidden="true">✳</span>
+            <p>Una semana más sencilla empieza con un buen plan.</p>
+            <span class="note-caption">HECHO A VUESTRO GUSTO</span>
+          </div>
+          <div class="sidebar-profile">
+            <div class="avatar">{{ (current_user.email or 'MM')[:2]|upper }}</div>
+            <div class="profile-copy"><strong>{{ current_user.email }}</strong><span>Cuenta del hogar</span></div>
+            <form method="post" action="{{ url_for('main.logout') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+              <button class="icon-button logout-button" type="submit" aria-label="Cerrar sesión" title="Cerrar sesión">↗</button>
+            </form>
+          </div>
+        </aside>
+
+        <main class="main-panel">
+          <header class="topbar">
+            <div>
+              <p class="eyebrow">{{ page_eyebrow|default('TU PLANIFICACIÓN') }}</p>
+              <h1>{{ page_title|default('DailyMealsApp') }}</h1>
+            </div>
+            <div class="topbar-actions">
+              <div class="active-menu-chip"><span class="status-pip"></span><span>{% if current_household %}{{ menu_data.title if menu_data is defined and menu_data else active_menu_title or 'Sin menú activo' }}{% else %}Sin hogar{% endif %}</span></div>
+              {% if current_household %}<a class="icon-button refresh-button" href="{{ request.full_path.rstrip('?') }}" aria-label="Actualizar datos" title="Actualizar datos">↻</a>{% endif %}
+            </div>
+          </header>
+          <div class="page-content">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+              {% for category, message in messages %}<div class="inline-alert {{ category }}" role="status">{{ message }}</div>{% endfor %}
+            {% endwith %}
+            {% if household_error %}<div class="inline-alert" role="alert">{{ household_error }}</div>{% endif %}
+            {% block content %}{% endblock %}
+          </div>
+        </main>
+      </div>
+    {% else %}
+      <main class="setup-screen">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% for category, message in messages %}<div class="inline-alert {{ category }}" role="status">{{ message }}</div>{% endfor %}
+        {% endwith %}
+        {% block guest_content %}{% endblock %}
+      </main>
+    {% endif %}
+  </body>
+</html>

@@ -1,0 +1,24 @@
+<div class="recipe-columns">
+  <section class="recipe-ingredients">
+    <h4>Ingredientes</h4>
+    <ul>
+      {% for ingredient in ingredients %}
+        <li><span><strong>{{ ingredient.name }}</strong>{% if ingredient.notes %}<small>{{ ingredient.notes }}</small>{% endif %}</span><span class="recipe-amount">{{ ingredient.quantity|quantity_es }} {{ ingredient.base_unit }}</span></li>
+      {% else %}<li class="recipe-empty-line">Aún no se han añadido ingredientes.</li>{% endfor %}
+    </ul>
+  </section>
+  <section class="recipe-instructions">
+    <h4>Preparación</h4>
+    <ol>
+      {% for step in steps %}
+        <li class="recipe-step">
+          <span class="step-number">{{ step.position }}</span>
+          <div><h4>{{ step.title or ('Paso ' ~ step.position) }}{% if step.duration_minutes %}<span> · {{ step.duration_minutes }} min</span>{% endif %}</h4>
+            <p class="recipe-instructions-text">{{ step.instructions }}</p>
+            {% if step.image_path %}<img class="step-image" data-lazy-path="{{ step.image_path }}" alt="{{ step.title or ('Paso ' ~ step.position) }}" loading="lazy" decoding="async" />{% else %}<div class="image-placeholder step-image" aria-hidden="true"><span>✳</span></div>{% endif %}
+          </div>
+        </li>
+      {% else %}<li class="recipe-empty-line">Aún no se han añadido pasos de preparación.</li>{% endfor %}
+    </ol>
+  </section>
+</div>

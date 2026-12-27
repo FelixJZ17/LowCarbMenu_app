@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <section class="household-onboarding">
+    <div class="onboarding-mark" aria-hidden="true">⌂</div>
+    <span class="eyebrow">UN ESPACIO PARA COMPARTIR</span>
+    <h2>Crea un hogar o únete a uno existente.</h2>
+    <p>El menú, las recetas y la compra se comparten entre las personas del mismo hogar.</p>
+    <div class="household-choice-grid">
+      <article class="household-choice">
+        <h3>Crear un hogar</h3>
+        <p>Empieza un espacio nuevo. Tendrás el rol de administrador.</p>
+        <form class="household-form" method="post" action="{{ url_for('main.household_setup') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+          <input type="hidden" name="action" value="create" />
+          <label for="household-name">Nombre del hogar</label>
+          <input id="household-name" name="name" type="text" maxlength="100" placeholder="Por ejemplo, Casa" required />
+          <button class="button button-primary button-wide" type="submit">Crear hogar compartido <span aria-hidden="true">↗</span></button>
+        </form>
+      </article>
+      <article class="household-choice">
+        <h3>Unirme a un hogar existente</h3>
+        <p>Pide el código de invitación a una persona administradora del hogar.</p>
+        <form class="household-form" method="post" action="{{ url_for('main.household_setup') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+          <input type="hidden" name="action" value="join" />
+          <label for="household-join-code">Código de invitación</label>
+          <input id="household-join-code" name="join_code" type="text" maxlength="32" minlength="32" value="{{ join_code }}" placeholder="Código de 32 caracteres" autocomplete="off" autocapitalize="characters" spellcheck="false" required />
+          <button class="button button-secondary button-wide" type="submit">Unirme al hogar <span aria-hidden="true">↗</span></button>
+        </form>
+      </article>
+    </div>
+    <p class="onboarding-hint">El código aparece en Administración → Hogar. Solo compártelo con las personas que quieras invitar.</p>
+  </section>
+{% endblock %}

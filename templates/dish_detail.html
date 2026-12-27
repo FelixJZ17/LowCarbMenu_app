@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <section class="section-intro profile-intro"><div><span class="eyebrow">FICHA DE PLATO · {{ 'ACTIVO' if dish.is_active else 'INACTIVO' }}</span><h2>{{ dish.title }}</h2><p>{{ dish.summary or 'Receta y valores nutricionales calculados desde sus ingredientes.' }}</p></div><a class="button button-secondary" href="{{ url_for('main.dishes') }}">← Volver a platos</a></section>
+
+  <section class="dish-profile-card">
+    {% if dish.cover_image_path %}<img class="dish-profile-image" data-lazy-path="{{ dish.cover_image_path }}" alt="{{ dish.title }}" loading="lazy" decoding="async" />{% else %}<div class="image-placeholder dish-profile-image" aria-hidden="true"><span>♨</span></div>{% endif %}
+    <div class="dish-profile-meta"><article><span>RACIONES DE REFERENCIA</span><strong>{{ dish.default_servings|quantity_es }}</strong></article><article><span>PREPARACIÓN</span><strong>{{ dish.preparation_minutes or 0 }} min</strong></article><article><span>COCCIÓN</span><strong>{{ dish.cooking_minutes or 0 }} min</strong></article></div>
+    {% if nutrition %}<div class="dish-profile-nutrition"><span class="eyebrow">NUTRICIÓN · RECETA COMPLETA</span><strong>{{ nutrition.total.kcal|round(0)|int }} kcal</strong><span>Proteínas {{ nutrition.total.proteins|round(1) }} g · Grasas {{ nutrition.total.fat|round(1) }} g · Carbohidratos {{ nutrition.total.carbohydrates|round(1) }} g</span>{% if not nutrition.complete %}<small>Datos parciales: faltan valores en algunos ingredientes.</small>{% endif %}</div>{% endif %}
+  </section>
+
+  <div class="dish-profile-columns">
+    <section class="related-records">
+      <header class="related-records-heading"><div><span class="eyebrow">COMPOSICIÓN</span><h3>Ingredientes</h3></div><span>{{ recipe_ingredients|length }}</span></header>
+      {% if recipe_ingredients %}<div class="related-record-list">{% for ingredient in recipe_ingredients %}<article class="related-record-row"><div><a href="{{ url_for('main.ingredient_detail', ingredient_id=ingredient.id) }}">{{ ingredient.name }}</a><span>{{ ingredient.quantity|quantity_es }} {{ ingredient.base_unit }}{% if ingredient.notes %} · {{ ingredient.notes }}{% endif %}</span></div><div class="related-menu-list"><small>POR 100 {{ 'ML' if ingredient.base_unit == 'ml' else 'G' }}</small><span>{{ ingredient.calories_per_100g|quantity_es if ingredient.calories_per_100g is not none else '—' }} kcal · P {{ ingredient.protein_per_100g|quantity_es if ingredient.protein_per_100g is not none else '—' }} g · G {{ ingredient.fat_per_100g|quantity_es if ingredient.fat_per_100g is not none else '—' }} g · C {{ ingredient.carbohydrates_per_100g|quantity_es if ingredient.carbohydrates_per_100g is not none else '—' }} g</span></div></article>{% endfor %}</div>{% else %}<p class="catalog-no-relations">Este plato aún no tiene ingredientes asociados.</p>{% endif %}
+    </section>
+    <section class="related-records">
+      <header class="related-records-heading"><div><span class="eyebrow">PLANIFICACIÓN</span><h3>Menús activos</h3></div><span>{{ active_menus|length }}</span></header>
+      {% if active_menus %}<div class="related-record-list">{% for menu_title in active_menus %}<article class="related-record-row"><div><span>{{ menu_title }}</span></div></article>{% endfor %}</div>{% else %}<p class="catalog-no-relations">Este plato no aparece en ningún menú activo.</p>{% endif %}
+    </section>
+  </div>
+{% endblock %}

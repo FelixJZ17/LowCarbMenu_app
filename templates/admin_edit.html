@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <section class="section-intro admin-intro">
+    <div><span class="eyebrow">ADMINISTRACIÓN</span><h2>{% if copy_mode %}{{ 'Copiar ingrediente' if resource == 'ingredients' else 'Copiar plato' if resource == 'dishes' else 'Copiar registro' }}{% else %}{{ page_title }}{% endif %}</h2><p>Los cambios se aplicarán a los registros de este hogar.</p></div>
+    <a class="button button-secondary" href="{{ url_for('main.admin_panel', section=return_section, q=return_q, menu_id=return_menu_id, dish_id=return_dish_id) }}">← Volver a la tabla</a>
+  </section>
+  {% if can_duplicate %}<p class="admin-duplicate-note">{% if copy_mode %}Ajusta los datos de esta copia y pulsa «Crear copia»; el original no cambiará.{% else %}«Guardar como nuevo» conserva el registro original. En platos también copia ingredientes y pasos; en menús copia las comidas y las desplaza a la semana nueva. Cambia el nombre o la fecha si la tabla lo requiere.{% endif %}</p>{% endif %}
+
+  <section class="admin-card admin-edit-card">
+    <form class="admin-form" method="post" action="{{ url_for('main.admin_edit', resource=resource, record_id=record.user_id if resource == 'members' else record.id, return_section=return_section, return_q=return_q, return_menu_id=return_menu_id, return_dish_id=return_dish_id, copy='1' if copy_mode else '') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+
+      {% if resource == 'households' %}
+        <label>Nombre del hogar<input name="name" maxlength="100" value="{{ record.name }}" required /></label>
+        <label>Código para invitar personas<input type="text" value="{{ record.join_code }}" readonly /><span class="field-hint">Comparte este código con las personas que deban unirse. Pueden introducirlo en su primer acceso.</span></label>
+
+      {% elif resource == 'supermarkets' %}
+        <label>Nombre<input name="name" maxlength="80" value="{{ record.name }}" required /></label>
+        <label>Sitio web<input name="website_url" type="url" value="{{ record.website_url or '' }}" /></label>
+        <label>Ruta del logo<input name="logo_path" value="{{ record.logo_path or '' }}" placeholder="UUID-HOGAR/supermarkets/logo.webp" /></label>
+        <label class="admin-check"><input name="is_active" type="checkbox" {{ 'checked' if record.is_active else '' }} /> Activo</label>
+
+      {% elif resource == 'ingredients' %}
+        <label>Nombre<input name="name" maxlength="120" value="{{ record.name }}" required /></label>
+        <div class="admin-field-row"><label>Categoría<input name="category" value="{{ record.category or '' }}" maxlength="80" /></label><label>Unidad base<select name="base_unit">{% for unit, label in [('g','g'),('ml','ml'),('ud','unidad')] %}<option value="{{ unit }}" {{ 'selected' if record.base_unit == unit else '' }}>{{ label }}</option>{% endfor %}</select></label></div>
+        <fieldset class="admin-fieldset"><legend>Valores por 100 g</legend><div class="admin-field-row four-fields">
+          <label>kcal<input name="calories_per_100g" type="number" min="0" step="0.01" value="{{ record.calories_per_100g if record.calories_per_100g is not none else '' }}" /></label>
+          <label>Proteína<input name="protein_per_100g" type="number" min="0" step="0.01" value="{{ record.protein_per_100g if record.protein_per_100g is not none else '' }}" /></label>
+          <label>Grasas<input name="fat_per_100g" type="number" min="0" step="0.01" value="{{ record.fat_per_100g if record.fat_per_100g is not none else '' }}" /></label>
+          <label>Carbohidratos<input name="carbohydrates_per_100g" type="number" min="0" step="0.01" value="{{ record.carbohydrates_per_100g if record.carbohydrates_per_100g is not none else '' }}" /></label>
+         </div></fieldset>
+        <label>Peso por unidad (g)<input name="weight_per_unit_g" type="number" min="0.001" step="0.01" value="{{ record.weight_per_unit_g if record.weight_per_unit_g is not none else '' }}" /><span class="field-hint">Para calcular la nutrición de ingredientes cuya unidad base sea «ud».</span></label>
+        <div class="admin-field-row"><label>Valoración<input name="rating" type="number" min="0" max="10" step="0.1" value="{{ record.rating if record.rating is not none else '' }}" /></label><label>Precio del paquete<input name="price" type="number" min="0" step="0.01" value="{{ record.price if record.price is not none else '' }}" /></label></div>
+        <div class="admin-field-row"><label>Cantidad del paquete<input name="package_quantity" type="number" min="0.001" step="0.001" value="{{ record.package_quantity }}" required /></label><label>Unidad del paquete<select name="package_unit">{% for unit in ['g','kg','ml','l','ud','pack'] %}<option value="{{ unit }}" {{ 'selected' if record.package_unit == unit else '' }}>{{ unit }}</option>{% endfor %}</select></label></div>
+        <label>Supermercado preferido<select name="preferred_supermarket_id"><option value="">Sin asignar</option>{% for store in supermarkets %}<option value="{{ store.id }}" {{ 'selected' if record.preferred_supermarket_id == store.id else '' }}>{{ store.name }}</option>{% endfor %}</select></label>
+        <label>Ruta de imagen<input name="image_path" value="{{ record.image_path or '' }}" placeholder="UUID-HOGAR/ingredients/imagen.webp" /></label>
+        <label>Notas<textarea name="notes" rows="3">{{ record.notes or '' }}</textarea></label>
+        {% if return_section == 'dishes' %}<p class="admin-edit-context">Estado: {{ 'Activo' if record.is_active else 'Inactivo' }}. Desde el editor de platos no se puede desactivar ni borrar el ingrediente.</p>{% else %}<label class="admin-check"><input name="is_active" type="checkbox" {{ 'checked' if record.is_active else '' }} /> Activo</label>{% endif %}
+
+      {% elif resource == 'dishes' %}
+        <label>Título<input name="title" maxlength="140" value="{{ record.title }}" required /></label>
+        <label>Descripción<textarea name="summary" rows="3" maxlength="2000">{{ record.summary or '' }}</textarea></label>
+        <label>Raciones de referencia<input name="default_servings" type="number" min="0.01" step="0.01" value="{{ record.default_servings }}" required /></label>
+        <div class="admin-field-row"><label>Preparación (min)<input name="preparation_minutes" type="number" min="0" value="{{ record.preparation_minutes if record.preparation_minutes is not none else '' }}" /></label><label>Cocción (min)<input name="cooking_minutes" type="number" min="0" value="{{ record.cooking_minutes if record.cooking_minutes is not none else '' }}" /></label></div>
+        <label>Ruta de portada<input name="cover_image_path" value="{{ record.cover_image_path or '' }}" placeholder="UUID-HOGAR/dishes/imagen.webp" /></label>
+        <label class="admin-check"><input name="is_active" type="checkbox" {{ 'checked' if record.is_active else '' }} /> Activo</label>
+
+      {% elif resource == 'recipe-ingredients' %}
+        <label>Plato<select name="dish_id" required>{% for dish in dishes %}<option value="{{ dish.id }}" {{ 'selected' if record.dish_id == dish.id else '' }}>{{ dish.title }}</option>{% endfor %}</select></label>
+        <label>Ingrediente<select name="ingredient_id" required>{% for ingredient in ingredients %}<option value="{{ ingredient.id }}" {{ 'selected' if record.ingredient_id == ingredient.id else '' }}>{{ ingredient.name }} ({{ ingredient.base_unit }})</option>{% endfor %}</select></label>
+        <label>Cantidad en la unidad base<input name="quantity" type="number" min="0.001" step="0.001" value="{{ record.quantity }}" required /></label>
+        <label>Notas<input name="notes" value="{{ record.notes or '' }}" maxlength="500" /></label>
+
+      {% elif resource == 'recipe-steps' %}
+        <label>Plato<select name="dish_id" required>{% for dish in dishes %}<option value="{{ dish.id }}" {{ 'selected' if record.dish_id == dish.id else '' }}>{{ dish.title }}</option>{% endfor %}</select></label>
+        <div class="admin-field-row"><label>Número de paso<input name="position" type="number" min="1" value="{{ record.position }}" required /></label><label>Duración (min)<input name="duration_minutes" type="number" min="0" value="{{ record.duration_minutes if record.duration_minutes is not none else '' }}" /></label></div>
+        <label>Título<input name="title" value="{{ record.title or '' }}" maxlength="140" /></label>
+        <label>Instrucciones<textarea name="instructions" rows="5" maxlength="5000" required>{{ record.instructions }}</textarea></label>
+        <label>Ruta de imagen<input name="image_path" value="{{ record.image_path or '' }}" placeholder="UUID-HOGAR/steps/imagen.webp" /></label>
+
+      {% elif resource == 'weekly-menus' %}
+        <label>Título<input name="title" maxlength="100" value="{{ record.title }}" required /></label>
+        <label>Lunes de inicio<input name="week_start_date" type="date" value="{{ record.week_start_date }}" required /></label>
+        <label>Propietario del menú<select name="owner_user_id"><option value="">Compartido / sin asignar</option>{% for member in members %}<option value="{{ member.user_id }}" {{ 'selected' if record.owner_user_id == member.user_id else '' }}>{{ member.user_id }} · {{ member.role }}</option>{% endfor %}</select><span class="field-hint">Asigna el UUID que aparece en Administración → Miembros para habilitar «Solo mis menús» en la compra.</span></label>
+        <label>Estado<select name="status">{% for status, label in [('planning','En planificación'),('active','Activo'),('archived','Archivado')] %}<option value="{{ status }}" {{ 'selected' if record.status == status else '' }}>{{ label }}</option>{% endfor %}</select></label>
+
+      {% elif resource == 'menu-entries' %}
+        <label>Menú semanal<select name="weekly_menu_id" required>{% for menu in menus %}<option value="{{ menu.id }}" {{ 'selected' if record.weekly_menu_id == menu.id else '' }}>{{ menu.title }} · {{ menu.week_start_date }} · {{ menu.status }}</option>{% endfor %}</select></label>
+        <label>Plato<select name="dish_id" required>{% for dish in dishes %}<option value="{{ dish.id }}" {{ 'selected' if record.dish_id == dish.id else '' }}>{{ dish.title }}</option>{% endfor %}</select></label>
+        <div class="admin-field-row"><label>Fecha<input name="planned_for" type="date" value="{{ record.planned_for }}" required /></label><label>Comida<select name="meal_type">{% for meal_id, label in [('breakfast','Desayuno'),('snack','Snack'),('lunch','Almuerzo'),('dinner','Cena'),('other','Otros')] %}<option value="{{ meal_id }}" {{ 'selected' if record.meal_type == meal_id else '' }}>{{ label }}</option>{% endfor %}</select></label></div>
+        <div class="admin-field-row"><label>Raciones<input name="servings" type="number" min="0.01" step="0.01" value="{{ record.servings }}" required /></label><label>Orden<input name="position" type="number" min="0" value="{{ record.position }}" /></label></div>
+        <label>Notas<textarea name="notes" rows="3">{{ record.notes or '' }}</textarea></label>
+
+      {% elif resource == 'shopping-lists' %}
+        <p class="admin-edit-context">Lista de compra del menú: {{ shopping_lists|selectattr('id','equalto',record.id)|map(attribute='menu_title')|first|default('Menú semanal') }}</p>
+        <label>Estado<select name="status"><option value="open" {{ 'selected' if record.status == 'open' else '' }}>Abierta</option><option value="completed" {{ 'selected' if record.status == 'completed' else '' }}>Completada</option></select></label>
+
+      {% elif resource == 'members' %}
+        <label>UUID de usuario<input value="{{ record.user_id }}" readonly /></label>
+        <label>Rol<select name="role"><option value="member" {{ 'selected' if record.role == 'member' else '' }}>Miembro</option><option value="admin" {{ 'selected' if record.role == 'admin' else '' }}>Administrador</option></select></label>
+      {% endif %}
+
+      <div class="admin-edit-actions">
+        {% if not copy_mode %}<button class="button button-primary" type="submit" name="mode" value="update">Guardar cambios</button>{% endif %}
+        {% if can_duplicate %}<button class="button {{ 'button-primary' if copy_mode else 'button-secondary' }}" type="submit" name="mode" value="duplicate">{{ 'Crear copia' if copy_mode else 'Guardar como nuevo' }}</button>{% endif %}
+        <a class="button button-secondary" href="{{ url_for('main.admin_panel', section=return_section, q=return_q, menu_id=return_menu_id, dish_id=return_dish_id) }}">Volver</a>
+      </div>
+    </form>
+  </section>
+{% endblock %}

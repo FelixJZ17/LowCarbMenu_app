@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block content %}
+  {% if not menu_data %}
+    <section class="empty-state"><div class="empty-illustration" aria-hidden="true">🍲</div><span class="eyebrow">PREPARACIÓN DE PLATOS</span><h2>No hay recetas en el menú activo</h2><p>Activa un menú semanal para tener a mano las recetas y los pasos de cada plato.</p></section>
+  {% else %}
+    <section class="section-intro kitchen-intro"><div><span class="eyebrow">PREPARACIÓN DE PLATOS · {{ pagination.total }} {{ 'RESULTADO' if pagination.total == 1 else 'RESULTADOS' }}</span><h2>Recetas para disfrutar.</h2><p>Busca un plato y abre su ficha para consultar ingredientes y pasos.</p></div>
+      <form class="catalog-search" method="get" action="{{ url_for('main.kitchen') }}"><label class="sr-only" for="kitchen-search">Buscar platos del menú</label><input id="kitchen-search" type="search" name="q" value="{{ search_query }}" placeholder="Buscar platos del menú" /><button class="button button-secondary" type="submit">Buscar</button>{% if search_query %}<a class="button button-secondary" href="{{ url_for('main.kitchen') }}">Limpiar</a>{% endif %}</form>
+    </section>
+    {% if pagination.total %}<div class="recipe-list">
+      {% for dish in dishes %}
+        <article class="recipe-card" id="recipe-{{ dish.id }}">
+          <div class="recipe-card-top">
+            {% if dish.cover_image_path %}<img class="recipe-cover" data-lazy-path="{{ dish.cover_image_path }}" alt="{{ dish.title }}" loading="lazy" decoding="async" />{% else %}<div class="image-placeholder recipe-cover" aria-hidden="true"><span>✳</span></div>{% endif %}
+            <div class="recipe-card-heading"><span class="eyebrow">{% if dish.preparation_minutes or dish.cooking_minutes %}◷ {{ (dish.preparation_minutes or 0) + (dish.cooking_minutes or 0) }} MIN{% else %}DE TU MENÚ{% endif %}</span><h3>{{ dish.title }}</h3><p>{{ dish.summary or 'Receta casera, hecha a tu manera.' }}</p></div>
+            <span class="servings-pill">{{ dish.default_servings|quantity_es }} {{ 'ración' if dish.default_servings|float == 1 else 'raciones' }}</span>
+          </div>
+          <details class="recipe-details" data-recipe-url="{{ url_for('main.recipe_fragment', dish_id=dish.id) }}" {% if dish.id == focus_dish_id %}open{% endif %}>
+            <summary><span>Ver ingredientes y preparación</span><span class="details-chevron" aria-hidden="true">⌄</span></summary>
+            <div class="recipe-body"><div class="loading-state compact"><span class="spinner"></span><span>La receta se cargará al abrirla.</span></div></div>
+          </details>
+        </article>
+      {% endfor %}
+    </div>
+    {% if pagination.total_pages > 1 %}
+      <nav class="pagination" aria-label="Paginación">
+        <span>{{ (pagination.page - 1) * pagination.page_size + 1 }}–{{ [pagination.page * pagination.page_size, pagination.total]|min }} de {{ pagination.total }}</span>
+        <div class="pagination-buttons">
+          {% if pagination.has_previous %}<a class="icon-button" href="{{ url_for('main.kitchen', page=pagination.page - 1, q=search_query) }}" aria-label="Página anterior">←</a>{% else %}<button class="icon-button" disabled aria-label="Página anterior">←</button>{% endif %}
+          <span>Página {{ pagination.page }} de {{ pagination.total_pages }}</span>
+          {% if pagination.has_next %}<a class="icon-button" href="{{ url_for('main.kitchen', page=pagination.page + 1, q=search_query) }}" aria-label="Página siguiente">→</a>{% else %}<button class="icon-button" disabled aria-label="Página siguiente">→</button>{% endif %}
+        </div>
+      </nav>
+    {% endif %}
+    {% else %}<section class="empty-state"><div class="empty-illustration" aria-hidden="true">⌕</div><span class="eyebrow">PREPARACIÓN DE PLATOS</span><h2>{% if search_query %}No se encontraron platos{% else %}Tu cocina está en calma{% endif %}</h2><p>{% if search_query %}Prueba con otro término de búsqueda.{% else %}Cuando añadas platos al menú activo, aquí tendrás sus ingredientes y pasos de preparación.{% endif %}</p></section>{% endif %}
+  {% endif %}
+{% endblock %}
